@@ -72,13 +72,14 @@ impl Pki {
             .map(Result::unwrap)
             .collect();
         let key = PrivateKeyDer::from_pem_file(&k).unwrap();
-        let mut cfg =
-            rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_no_client_auth()
-                .with_single_cert(certs, key)
-                .unwrap();
+        let mut cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .unwrap();
         cfg.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
         TlsAcceptor::from(Arc::new(cfg))
     }
@@ -88,12 +89,13 @@ impl Pki {
         for c in CertificateDer::pem_file_iter(&self.ca_file).unwrap() {
             roots.add(c.unwrap()).unwrap();
         }
-        let mut cfg =
-            rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_root_certificates(roots)
-                .with_no_client_auth();
+        let mut cfg = rustls::ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
         cfg.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
         TlsConnector::from(Arc::new(cfg))
     }
@@ -220,6 +222,13 @@ async fn fake_dot(pki: &Pki, name: &str) -> SocketAddr {
 }
 
 async fn fake_dot_zone(pki: &Pki, name: &str, zone: Zone) -> SocketAddr {
+    fake_dot_recording(pki, name, zone, Groups::default()).await
+}
+
+/// Key exchange groups negotiated by the connections a fake upstream accepted.
+type Groups = Arc<Mutex<Vec<Option<rustls::NamedGroup>>>>;
+
+async fn fake_dot_recording(pki: &Pki, name: &str, zone: Zone, groups: Groups) -> SocketAddr {
     let acc = pki.acceptor(name, &[]);
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
@@ -228,8 +237,11 @@ async fn fake_dot_zone(pki: &Pki, name: &str, zone: Zone) -> SocketAddr {
             let (tcp, _) = l.accept().await.unwrap();
             let acc = acc.clone();
             let zone = zone.clone();
+            let groups = groups.clone();
             tokio::spawn(async move {
                 let Ok(mut s) = acc.accept(tcp).await else { return };
+                let group = s.get_ref().1.negotiated_key_exchange_group().map(|g| g.name());
+                groups.lock().unwrap().push(group);
                 loop {
                     let Ok(len) = s.read_u16().await else { return };
                     let mut q = vec![0; len as usize];
@@ -411,6 +423,18 @@ async fn tcp_query(addr: SocketAddr, msg: &[u8]) -> Option<Vec<u8>> {
     framed(&mut s, msg).await
 }
 
+/// Opens a DoT connection to the proxy and returns the negotiated key
+/// exchange group.
+async fn dot_group(pki: &Pki, addr: SocketAddr) -> Option<rustls::NamedGroup> {
+    let tcp = TcpStream::connect(addr).await.unwrap();
+    let s = pki
+        .connector(&[b"dot"])
+        .connect(ServerName::try_from("localhost").unwrap(), tcp)
+        .await
+        .unwrap();
+    s.get_ref().1.negotiated_key_exchange_group().map(|g| g.name())
+}
+
 async fn dot_query(pki: &Pki, addr: SocketAddr, msg: &[u8]) -> Option<Vec<u8>> {
     let tcp = TcpStream::connect(addr).await.unwrap();
     let mut s = pki
@@ -460,6 +484,35 @@ fn b64url(b: &[u8]) -> String {
 const WAIT: Duration = Duration::from_secs(5);
 
 // ---------------------------------------------------------------- tests
+
+#[tokio::test]
+async fn tls_negotiates_post_quantum_key_exchange() {
+    let pki = Pki::new();
+    let groups = Groups::default();
+    let up = fake_dot_recording(&pki, "upstream.test", zone(&[]), groups.clone()).await;
+    let p = start_proxy(&pki, &dot_upstream(&pki, "upstream.test", up), LOCAL).await;
+
+    // Inbound: the proxy's DoT listener.
+    assert_eq!(
+        dot_group(&pki, p.dot).await,
+        Some(rustls::NamedGroup::X25519MLKEM768)
+    );
+
+    // Outbound: the proxy's connection to the DoT upstream.
+    assert_answer(
+        &udp_query(p.udp, &query(0x0f01, "example.com", None), WAIT)
+            .await
+            .unwrap(),
+        0x0f01,
+    );
+    let seen = groups.lock().unwrap().clone();
+    assert!(!seen.is_empty(), "the upstream saw no connection");
+    assert!(
+        seen.iter()
+            .all(|g| *g == Some(rustls::NamedGroup::X25519MLKEM768)),
+        "upstream groups: {seen:?}"
+    );
+}
 
 #[tokio::test]
 async fn all_inbound_protocols_via_dot_upstream() {

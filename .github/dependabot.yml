@@ -1,0 +1,14 @@
+# Keeps SHA-pinned GitHub Actions current, including the pqc-check gate, so new
+# rule releases arrive as a reviewed pull request instead of a floating tag.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci

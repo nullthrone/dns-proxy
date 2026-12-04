@@ -17,7 +17,8 @@ clients ── plain DNS (UDP/TCP) ─┐
 - **Closed by default.** Every listener requires an explicit `allow` CIDR list and/or `allow_hosts` hostnames. An open resolver needs a deliberate `"0.0.0.0/0"` / `"::/0"`.
 - **No plain-DNS bootstrap.** Upstream hostnames are never resolved. You configure their IPs (`addrs`). The hostname is used only for SNI and certificate verification, so nothing goes in circles and nothing leaks.
 - **No system resolver.** `allow_hosts` names are resolved through the encrypted upstreams, in the background. The packet path only reads addresses that are already known.
-- **Verified TLS.** Uses rustls (ring provider, TLS 1.2/1.3, AEAD suites only). Upstream certificates are verified against the built-in Mozilla roots (`webpki-roots`) or a `ca_file` you supply.
+- **Verified TLS.** Uses rustls (aws-lc-rs provider, TLS 1.2/1.3, AEAD suites only). Upstream certificates are verified against the built-in Mozilla roots (`webpki-roots`) or a `ca_file` you supply.
+- **Post-quantum key exchange.** Inbound DoT/DoH and outbound DoT/DoH connections offer the hybrid key exchange X25519MLKEM768 first, so traffic recorded today cannot be decrypted later by a quantum computer. Peers without it fall back to X25519 or the classical curves. Certificates and their signatures are still classical.
 - **Validated responses.** Upstream responses must match the query's question and ID.
   - DoT queries get a fresh random ID, so the client's ID never leaves the host.
   - DoH uses ID 0, as RFC 8484 recommends.
@@ -55,16 +56,18 @@ install -m 0755 target/release/dns-proxy /usr/local/bin/
 
 ### Releasing
 
-1. Bump `version` in `Cargo.toml`, then commit.
-2. Push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
+Releases come from [release-please](.github/workflows/release-please.yml). It keeps a release PR open on `main` that bumps `version` in `Cargo.toml` and `Cargo.lock` and updates `CHANGELOG.md` from the Conventional Commits since the last release (`fix` → patch, `feat` → minor while below 1.0).
 
-The [release workflow](.github/workflows/release.yml) then:
+1. Close and reopen the release PR so its checks run (a PR opened by `GITHUB_TOKEN` starts none), and wait for them to pass.
+2. Squash-merge it. If release-please updates the PR before that, close and reopen it again.
+
+The merge creates the `vX.Y.Z` tag and the GitHub release, then the [release workflow](.github/workflows/release.yml):
 
 - tests and cross-builds with `cargo-zigbuild`;
 - refuses to run if the tag and `Cargo.toml` disagree;
-- publishes the archives with checksums and provenance.
+- attaches the archives with checksums and provenance to the release.
 
-A tag with a suffix (e.g. `v0.2.0-rc.1`) becomes a pre-release.
+release-please needs *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*. A manually pushed tag still runs the release workflow and creates the release itself; a tag with a suffix (e.g. `v0.2.0-rc.1`) then becomes a pre-release.
 
 The documentation site lives in [`docs/`](docs/). It is deployed by the [Pages workflow](.github/workflows/pages.yml) on pushes to `main`. This requires *Settings → Pages → Source: GitHub Actions*. Its styling uses the Nullthrone design system tokens, vendored in `docs/assets/nullthrone.css`.
 

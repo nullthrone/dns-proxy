@@ -1,0 +1,6 @@
+# Post-quantum readiness gate: https://github.com/t11z/pqc-check
+# New findings fail CI. Accepted findings live in .pqc-check/baseline.json and become
+# blocking after their phase deadline. Phase 1: key exchange and data encrypted to
+# public keys (harvest now, decrypt later). Phase 2: signatures and key inventory.
+[baseline]
+phase_deadlines = { "1" = "2027-06-30", "2" = "2029-12-31" }
