@@ -1,6 +1,6 @@
 [package]
 name = "dns-proxy"
-version = "0.1.0"
+version = "0.1.1"
 description = "Minimal DNS proxy: plain DNS, DoT and DoH in, DoT and DoH out"
 license = "MIT"
 rust-version = "1.85"
