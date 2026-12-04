@@ -1,26 +1,4 @@
 {
-  "entries": [
-    {
-      "deadline": "2027-06-30",
-      "fingerprint": "5109188436bc21bd9e232e1c9a430159",
-      "path": "Cargo.toml",
-      "rule": "PQC-KEX-001",
-      "snippet": "rustls = { version = \"0.23.45\", default-features = false, features = [\"ring\", \"std\", \"tls12\", \"logging\"] }"
-    },
-    {
-      "deadline": "2027-06-30",
-      "fingerprint": "c3b3cd20d8f757eb37a96c5e5af1c225",
-      "path": "Cargo.toml",
-      "rule": "PQC-KEX-001",
-      "snippet": "tokio-rustls = { version = \"0.26.6\", default-features = false, features = [\"ring\", \"tls12\", \"logging\"] }"
-    },
-    {
-      "deadline": "2027-06-30",
-      "fingerprint": "3fbb232f2f897c45a211fb19a3cefe2a",
-      "path": "src/tls.rs",
-      "rule": "PQC-KEX-002",
-      "snippet": "P.get_or_init(|| Arc::new(rustls::crypto::ring::default_provider()))"
-    }
-  ],
+  "entries": [],
   "version": 1
 }

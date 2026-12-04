@@ -17,7 +17,8 @@ clients ── plain DNS (UDP/TCP) ─┐
 - **Closed by default.** Every listener requires an explicit `allow` CIDR list and/or `allow_hosts` hostnames. An open resolver needs a deliberate `"0.0.0.0/0"` / `"::/0"`.
 - **No plain-DNS bootstrap.** Upstream hostnames are never resolved. You configure their IPs (`addrs`). The hostname is used only for SNI and certificate verification, so nothing goes in circles and nothing leaks.
 - **No system resolver.** `allow_hosts` names are resolved through the encrypted upstreams, in the background. The packet path only reads addresses that are already known.
-- **Verified TLS.** Uses rustls (ring provider, TLS 1.2/1.3, AEAD suites only). Upstream certificates are verified against the built-in Mozilla roots (`webpki-roots`) or a `ca_file` you supply.
+- **Verified TLS.** Uses rustls (aws-lc-rs provider, TLS 1.2/1.3, AEAD suites only). Upstream certificates are verified against the built-in Mozilla roots (`webpki-roots`) or a `ca_file` you supply.
+- **Post-quantum key exchange.** Inbound DoT/DoH and outbound DoT/DoH connections offer the hybrid key exchange X25519MLKEM768 first, so traffic recorded today cannot be decrypted later by a quantum computer. Peers without it fall back to X25519 or the classical curves. Certificates and their signatures are still classical.
 - **Validated responses.** Upstream responses must match the query's question and ID.
   - DoT queries get a fresh random ID, so the client's ID never leaves the host.
   - DoH uses ID 0, as RFC 8484 recommends.

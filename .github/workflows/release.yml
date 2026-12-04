@@ -34,7 +34,8 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      # zig serves as C compiler/linker for ring when cross-compiling to musl.
+      # zig serves as C compiler/linker for aws-lc-sys (rustls' aws-lc-rs
+      # provider) when cross-compiling to musl.
       # setup-python avoids the runner's externally managed system Python.
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
