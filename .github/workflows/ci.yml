@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release-please.yml starts CI on the release PR branch (an early signal only).
+  workflow_dispatch:
 
 permissions:
   contents: read

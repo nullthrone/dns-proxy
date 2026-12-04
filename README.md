@@ -56,16 +56,18 @@ install -m 0755 target/release/dns-proxy /usr/local/bin/
 
 ### Releasing
 
-1. Bump `version` in `Cargo.toml`, then commit.
-2. Push a matching tag, e.g. `git tag v0.2.0 && git push origin v0.2.0`.
+Releases come from [release-please](.github/workflows/release-please.yml). It keeps a release PR open on `main` that bumps `version` in `Cargo.toml` and `Cargo.lock` and updates `CHANGELOG.md` from the Conventional Commits since the last release (`fix` → patch, `feat` → minor while below 1.0).
 
-The [release workflow](.github/workflows/release.yml) then:
+1. Close and reopen the release PR so its checks run (a PR opened by `GITHUB_TOKEN` starts none), and wait for them to pass.
+2. Squash-merge it. If release-please updates the PR before that, close and reopen it again.
+
+The merge creates the `vX.Y.Z` tag and the GitHub release, then the [release workflow](.github/workflows/release.yml):
 
 - tests and cross-builds with `cargo-zigbuild`;
 - refuses to run if the tag and `Cargo.toml` disagree;
-- publishes the archives with checksums and provenance.
+- attaches the archives with checksums and provenance to the release.
 
-A tag with a suffix (e.g. `v0.2.0-rc.1`) becomes a pre-release.
+release-please needs *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*. A manually pushed tag still runs the release workflow and creates the release itself; a tag with a suffix (e.g. `v0.2.0-rc.1`) then becomes a pre-release.
 
 The documentation site lives in [`docs/`](docs/). It is deployed by the [Pages workflow](.github/workflows/pages.yml) on pushes to `main`. This requires *Settings → Pages → Source: GitHub Actions*. Its styling uses the Nullthrone design system tokens, vendored in `docs/assets/nullthrone.css`.
 
